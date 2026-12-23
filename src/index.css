@@ -1,0 +1,96 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-primary: #fdfbf7;
+    --bg-surface: #ffffff;
+    --bg-subtle: #f5efe6;
+    --text-primary: #09101c;
+    --text-secondary: #434852;
+    --border-subtle: #e8dec8;
+    --accent-primary: #152238;
+    --accent-lavender: #7d68ae;
+  }
+
+  .dark {
+    --bg-primary: #09101c;
+    --bg-surface: #0e1726;
+    --bg-subtle: #152238;
+    --text-primary: #fdfbf7;
+    --text-secondary: #c9cfd8;
+    --border-subtle: #1e2d4a;
+    --accent-primary: #fdfbf7;
+    --accent-lavender: #9b89c2;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+  }
+
+  *:focus-visible {
+    outline: 2px solid #7d68ae;
+    outline-offset: 2px;
+  }
+}
+
+@keyframes aveloraFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@layer components {
+  .avelora-fade-in {
+    animation: aveloraFadeUp 0.35s ease-out both;
+  }
+
+  .avelora-card {
+    @apply rounded-2xl border border-beige-200/90 bg-white shadow-soft transition-all duration-200 dark:border-navy-700/80 dark:bg-navy-900;
+  }
+
+  .avelora-card-hover {
+    @apply hover:-translate-y-0.5 hover:border-lavender-400/60 hover:shadow-card dark:hover:border-lavender-500/50;
+  }
+
+  .avelora-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-medium text-ivory-50 shadow-sm transition-all duration-150 hover:bg-navy-800 active:scale-[0.99] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-ivory-50 dark:text-navy-900 dark:hover:bg-ivory-200;
+  }
+
+  .avelora-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-beige-300 bg-white px-5 py-2.5 text-sm font-medium text-navy-900 transition-all duration-150 hover:border-navy-900/30 hover:bg-ivory-100 active:scale-[0.99] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-navy-700 dark:bg-navy-800 dark:text-ivory-50 dark:hover:bg-navy-700;
+  }
+
+  .avelora-input {
+    @apply w-full rounded-xl border border-beige-300 bg-white px-3.5 py-2.5 text-sm text-navy-900 transition-colors placeholder:text-charcoal-500/70 focus:border-lavender-500 focus:outline-none focus:ring-2 focus:ring-lavender-200 dark:border-navy-700 dark:bg-navy-800 dark:text-ivory-50 dark:placeholder:text-charcoal-500 dark:focus:border-lavender-400 dark:focus:ring-lavender-600/30;
+  }
+
+  .avelora-pill {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-beige-300/80 bg-beige-100/80 px-3 py-1 text-xs font-medium text-navy-900 dark:border-navy-700 dark:bg-navy-800 dark:text-lavender-400;
+  }
+}

@@ -1,0 +1,6 @@
+Noto Sans & Noto Sans Telugu Fonts
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/noto-fonts)
+
+Licensed under the SIL Open Font License, Version 1.1.
+You may use, study, modify, and redistribute these font files freely under the terms of the SIL OFL 1.1:
+https://scripts.sil.org/OFL

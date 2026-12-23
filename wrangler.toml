@@ -1,0 +1,16 @@
+name = "avelora"
+main = "worker/index.ts"
+compatibility_date = "2025-01-01"
+
+# Configure your D1 database ID before deploying with `wrangler deploy`.
+# Run: npx wrangler d1 create avelora-db
+[[d1_databases]]
+binding = "DB"
+database_name = "avelora-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[vars]
+APP_NAME = "Avelora"
+# Set AI_API_KEY via `wrangler secret put AI_API_KEY` (never commit secrets)
+# AI_PROVIDER = "gemini"
