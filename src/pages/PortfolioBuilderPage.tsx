@@ -1,30 +1,71 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, ExternalLink, Eye, EyeOff, Globe, LayoutGrid, Monitor, Smartphone, Tablet } from 'lucide-react';
+import {
+  Award,
+  Briefcase,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  FileText,
+  FolderGit2,
+  Globe,
+  GraduationCap,
+  Layers,
+  LayoutDashboard,
+  LayoutGrid,
+  Mail,
+  Maximize2,
+  Monitor,
+  Palette,
+  Smartphone,
+  Sparkles,
+  Tablet,
+  User,
+  Wrench,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { Navbar } from '@/components/layout/Navbar';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TemplateDiscoveryModal } from '@/components/templates/TemplateDiscoveryModal';
+import { PortfolioRenderer } from '@/components/portfolio/PortfolioRenderer';
 import {
-  PORTFOLIO_SECTION_LABELS,
-  PortfolioRenderer,
-} from '@/components/portfolio/PortfolioRenderer';
+  PortfolioSectionEditor,
+  type PortfolioEditorSection,
+} from '@/components/portfolio/PortfolioSectionEditor';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import {
-  COLOR_THEMES,
   createEmptyProfile,
   DEFAULT_PORTFOLIO_CUSTOMIZATION,
-  FONT_OPTIONS,
   getPortfolioTemplateMeta,
   PORTFOLIO_TEMPLATES,
 } from '@/data/templates';
 import type {
-  FontFamilyOption,
   PortfolioCustomization,
   PortfolioRecord,
-  PortfolioSectionKey,
   UserProfileData,
 } from '@shared/types';
+
+const STRUCTURE_NAV: {
+  id: PortfolioEditorSection;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'hero', label: 'Hero', icon: User },
+  { id: 'about', label: 'About Me', icon: FileText },
+  { id: 'skills', label: 'Skills', icon: Wrench },
+  { id: 'experience', label: 'Experience', icon: Briefcase },
+  { id: 'education', label: 'Education', icon: GraduationCap },
+  { id: 'projects', label: 'Projects', icon: FolderGit2 },
+  { id: 'certifications', label: 'Certifications', icon: Award },
+  { id: 'achievements', label: 'Achievements', icon: Sparkles },
+  { id: 'contact', label: 'Contact', icon: Mail },
+  { id: 'customSections', label: 'Custom Sections', icon: Layers },
+  { id: 'design', label: 'Design Settings', icon: Palette },
+];
 
 export const PortfolioBuilderPage: React.FC = () => {
   const { user, logout } = useAuth();
@@ -38,13 +79,18 @@ export const PortfolioBuilderPage: React.FC = () => {
   const [customization, setCustomization] = useState<PortfolioCustomization>(
     DEFAULT_PORTFOLIO_CUSTOMIZATION
   );
+
+  const [activeSection, setActiveSection] = useState<PortfolioEditorSection>('overview');
+  const [mobilePane, setMobilePane] = useState<'structure' | 'editor' | 'preview'>('editor');
+  const [previewViewport, setPreviewViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [zoom, setZoom] = useState(1);
+  const [fullScreenPreview, setFullScreenPreview] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'templates' | 'style' | 'sections'>('templates');
-  const [previewViewport, setPreviewViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [galleryOpen, setGalleryOpen] = useState(false);
 
   const hydratedRef = useRef(false);
@@ -131,28 +177,39 @@ export const PortfolioBuilderPage: React.FC = () => {
     }
   };
 
-  const moveSection = (idx: number, dir: -1 | 1) => {
-    const next = [...customization.sectionOrder];
-    const target = idx + dir;
-    if (target < 0 || target >= next.length) return;
-    [next[idx], next[target]] = [next[target], next[idx]];
-    setCustomization((c) => ({ ...c, sectionOrder: next }));
+  const getBadge = (id: PortfolioEditorSection): string | null => {
+    switch (id) {
+      case 'experience':
+        return String(profile.experience.length);
+      case 'education':
+        return String(profile.education.length);
+      case 'projects':
+        return String(profile.projects.length);
+      case 'certifications':
+        return String(profile.certifications.length);
+      case 'achievements':
+        return String(profile.achievements.length);
+      case 'customSections':
+        return String(profile.customSections.length);
+      case 'skills': {
+        const total = Object.values(profile.skills).reduce((s, a) => s + a.length, 0);
+        return String(total);
+      }
+      default:
+        return null;
+    }
   };
 
-  const toggleSection = (key: PortfolioSectionKey) => {
-    setCustomization((c) => ({
-      ...c,
-      hiddenSections: c.hiddenSections.includes(key)
-        ? c.hiddenSections.filter((k) => k !== key)
-        : [...c.hiddenSections, key],
-    }));
-  };
+  const activeMeta = getPortfolioTemplateMeta(customization.templateId);
+  const currentNavIdx = STRUCTURE_NAV.findIndex((s) => s.id === activeSection);
 
   if (loading) {
     return (
       <div className="min-h-screen bg-ivory-50 dark:bg-navy-950">
         <Navbar user={user} onLogout={logout} />
-        <div className="py-20 text-center text-sm text-charcoal-500">Loading Portfolio Builder...</div>
+        <div className="py-20 text-center text-sm text-charcoal-500">
+          Loading Portfolio Studio...
+        </div>
       </div>
     );
   }
@@ -161,9 +218,17 @@ export const PortfolioBuilderPage: React.FC = () => {
     <div className="min-h-screen bg-ivory-50 dark:bg-navy-950">
       <Navbar user={user} onLogout={logout} />
 
-      <div className="border-b border-beige-200 bg-white/90 px-4 py-3 dark:border-navy-800 dark:bg-navy-900/90">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+      {/* Top Studio Bar */}
+      <div className="sticky top-16 z-30 border-b border-beige-200 bg-white/95 px-4 py-2.5 backdrop-blur-sm dark:border-navy-800 dark:bg-navy-900/95">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to="/dashboard"
+              className="inline-flex items-center gap-1 text-xs font-medium text-charcoal-600 hover:text-navy-900 dark:text-beige-300 dark:hover:text-ivory-50"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              Dashboard
+            </Link>
             <input
               type="text"
               aria-label="Portfolio title"
@@ -171,10 +236,17 @@ export const PortfolioBuilderPage: React.FC = () => {
               onChange={(e) => setTitle(e.target.value)}
               className="avelora-input max-w-[200px] py-1.5 text-sm font-semibold"
             />
-            <span className="text-xs text-charcoal-500 dark:text-beige-300">
-              {saveStatus === 'saving' && 'Saving...'}
-              {saveStatus === 'saved' && 'Saved'}
-              {saveStatus === 'error' && 'Save error'}
+            <span
+              aria-live="polite"
+              className="text-xs text-charcoal-500 dark:text-beige-300"
+            >
+              {saveStatus === 'saving'
+                ? 'Saving...'
+                : saveStatus === 'saved'
+                ? 'Saved'
+                : saveStatus === 'error'
+                ? 'Save failed'
+                : 'Ready'}
             </span>
             <span
               className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
@@ -188,9 +260,22 @@ export const PortfolioBuilderPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Link to="/questionnaire" className="avelora-btn-secondary px-3 py-1.5 text-xs">
-              Edit Questionnaire
-            </Link>
+            <button
+              type="button"
+              onClick={() => setGalleryOpen(true)}
+              className="avelora-btn-secondary px-3 py-1.5 text-xs"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Templates ({PORTFOLIO_TEMPLATES.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFullScreenPreview(true)}
+              className="avelora-btn-secondary hidden px-3 py-1.5 text-xs sm:inline-flex"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+              Full Screen
+            </button>
             {portfolio?.isPublished ? (
               <>
                 <Link
@@ -222,299 +307,213 @@ export const PortfolioBuilderPage: React.FC = () => {
             )}
           </div>
         </div>
+
+        {/* Mobile / Tablet Tab Switcher */}
+        <div className="mx-auto mt-2.5 grid max-w-md grid-cols-3 gap-1 rounded-xl bg-ivory-100 p-1 dark:bg-navy-800 lg:hidden">
+          {(
+            [
+              ['structure', 'Structure'],
+              ['editor', 'Editor'],
+              ['preview', 'Preview'],
+            ] as const
+          ).map(([pane, label]) => (
+            <button
+              key={pane}
+              type="button"
+              onClick={() => setMobilePane(pane)}
+              className={`rounded-lg py-1.5 text-xs font-semibold transition-colors ${
+                mobilePane === pane
+                  ? 'bg-white text-navy-900 shadow-sm dark:bg-navy-900 dark:text-ivory-50'
+                  : 'text-charcoal-600 dark:text-beige-300'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {error && (
-        <div className="mx-auto mt-4 max-w-7xl px-4">
+        <div className="mx-auto mt-4 max-w-[1440px] px-4">
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs text-red-700">
             {error}
           </div>
         </div>
       )}
 
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-12">
-        <aside className="avelora-card h-fit p-4 lg:col-span-4">
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-ivory-100 p-1 dark:bg-navy-800">
-            {(
-              [
-                ['templates', 'Templates'],
-                ['style', 'Customize'],
-                ['sections', 'Sections'],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setActiveTab(id)}
-                className={`rounded-lg py-1.5 text-xs font-medium ${
-                  activeTab === id
-                    ? 'bg-white text-navy-900 shadow-sm dark:bg-navy-900 dark:text-ivory-50'
-                    : 'text-charcoal-600 dark:text-beige-300'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {activeTab === 'templates' && (
-            <div className="mt-4 space-y-3">
-              <button
-                type="button"
-                onClick={() => setGalleryOpen(true)}
-                className="avelora-btn-primary w-full py-2 text-xs"
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                Browse All {PORTFOLIO_TEMPLATES.length} Portfolio Templates
-              </button>
-              <p className="text-[11px] text-charcoal-500 dark:text-beige-300">
-                Active: <strong>{getPortfolioTemplateMeta(customization.templateId).name}</strong>{' '}
-                ({getPortfolioTemplateMeta(customization.templateId).category})
-              </p>
-              <div className="max-h-[460px] space-y-2 overflow-y-auto pr-1">
-                {PORTFOLIO_TEMPLATES.slice(0, 12).map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() =>
-                      setCustomization((c) => ({
-                        ...c,
-                        templateId: tpl.id,
-                        accentColor: tpl.defaultAccent,
-                        backgroundStyle: tpl.defaultBackground,
-                        fontFamily: tpl.defaultFont,
-                      }))
-                    }
-                    className={`w-full rounded-xl border p-3 text-left transition-colors ${
-                      customization.templateId === tpl.id
-                        ? 'border-lavender-500 bg-lavender-100/50 dark:bg-lavender-600/20'
-                        : 'border-beige-200 hover:bg-ivory-100 dark:border-navy-700 dark:hover:bg-navy-800'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-display text-xs font-semibold">{tpl.name}</p>
-                      <span className="text-[10px] text-charcoal-500 dark:text-beige-300">
-                        {tpl.category}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[11px] text-charcoal-600 dark:text-beige-300">
-                      {tpl.tagline}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'style' && (
-            <div className="mt-4 space-y-4 text-xs">
-              <div>
-                <label className="block font-medium">Public URL Slug</label>
-                <div className="mt-1 flex items-center gap-1">
-                  <span className="text-charcoal-500">/p/</span>
-                  <input
-                    type="text"
-                    value={slug}
-                    onChange={(e) =>
-                      setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))
-                    }
-                    className="avelora-input text-xs"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <span className="block font-medium">Accent Color</span>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {COLOR_THEMES.map((c) => (
-                    <button
-                      key={c.value}
-                      type="button"
-                      aria-label={c.name}
-                      onClick={() => setCustomization((p) => ({ ...p, accentColor: c.value }))}
-                      className={`h-7 w-7 rounded-full border-2 ${
-                        customization.accentColor === c.value
-                          ? 'border-lavender-500 scale-110'
-                          : 'border-transparent'
+      {/* Three-Part Desktop Workspace */}
+      <main
+        id="main-content"
+        className="mx-auto grid max-w-[1440px] gap-5 px-4 py-5 lg:grid-cols-12"
+      >
+        {/* LEFT PANEL: Website Structure */}
+        <aside
+          aria-label="Website structure navigation"
+          className={`avelora-card h-fit p-3 lg:col-span-3 ${
+            mobilePane === 'structure' ? 'block' : 'hidden lg:block'
+          }`}
+        >
+          <p className="px-2.5 pb-2 text-[11px] font-semibold uppercase tracking-wider text-charcoal-500 dark:text-beige-300">
+            Website Structure
+          </p>
+          <nav className="space-y-1">
+            {STRUCTURE_NAV.map((item) => {
+              const Icon = item.icon;
+              const badge = getBadge(item.id);
+              const active = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveSection(item.id);
+                    setMobilePane('editor');
+                  }}
+                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors ${
+                    active
+                      ? 'bg-navy-900 text-ivory-50 dark:bg-ivory-50 dark:text-navy-900'
+                      : 'text-charcoal-700 hover:bg-ivory-100 dark:text-beige-200 dark:hover:bg-navy-800'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {badge !== null && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        active
+                          ? 'bg-white/20 text-white dark:bg-navy-900/15 dark:text-navy-900'
+                          : 'bg-beige-100 text-charcoal-600 dark:bg-navy-800 dark:text-beige-300'
                       }`}
-                      style={{ backgroundColor: c.value }}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-medium">Font Family</label>
-                  <select
-                    value={customization.fontFamily}
-                    onChange={(e) =>
-                      setCustomization((p) => ({
-                        ...p,
-                        fontFamily: e.target.value as FontFamilyOption,
-                      }))
-                    }
-                    className="avelora-input mt-1 text-xs"
-                  >
-                    {FONT_OPTIONS.map((f) => (
-                      <option key={f} value={f}>
-                        {f}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-medium">Background</label>
-                  <select
-                    value={customization.backgroundStyle}
-                    onChange={(e) =>
-                      setCustomization((p) => ({
-                        ...p,
-                        backgroundStyle: e.target.value as PortfolioCustomization['backgroundStyle'],
-                      }))
-                    }
-                    className="avelora-input mt-1 text-xs"
-                  >
-                    <option value="ivory">Warm Ivory</option>
-                    <option value="white">Soft White</option>
-                    <option value="beige">Warm Beige</option>
-                    <option value="navy">Deep Navy</option>
-                    <option value="charcoal">Subtle Charcoal</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-medium">Hero Layout</label>
-                  <select
-                    value={customization.heroStyle}
-                    onChange={(e) =>
-                      setCustomization((p) => ({
-                        ...p,
-                        heroStyle: e.target.value as PortfolioCustomization['heroStyle'],
-                      }))
-                    }
-                    className="avelora-input mt-1 text-xs"
-                  >
-                    <option value="centered">Centered</option>
-                    <option value="split">Split with Photo</option>
-                    <option value="minimal">Minimal Left</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-medium">Project Cards</label>
-                  <select
-                    value={customization.projectCardStyle}
-                    onChange={(e) =>
-                      setCustomization((p) => ({
-                        ...p,
-                        projectCardStyle: e.target.value as PortfolioCustomization['projectCardStyle'],
-                      }))
-                    }
-                    className="avelora-input mt-1 text-xs"
-                  >
-                    <option value="elevated">Elevated</option>
-                    <option value="bordered">Bordered</option>
-                    <option value="compact">Compact Grid</option>
-                  </select>
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  checked={customization.showPhoto}
-                  onChange={(e) =>
-                    setCustomization((p) => ({ ...p, showPhoto: e.target.checked }))
-                  }
-                />
-                <span>Show Profile Photo</span>
-              </label>
-            </div>
-          )}
-
-          {activeTab === 'sections' && (
-            <div className="mt-4 space-y-2">
-              {customization.sectionOrder.map((key, idx) => {
-                const hidden = customization.hiddenSections.includes(key);
-                return (
-                  <div
-                    key={key}
-                    className="flex items-center justify-between rounded-xl border border-beige-200 px-3 py-2 text-xs dark:border-navy-700"
-                  >
-                    <span className={hidden ? 'line-through opacity-50' : 'font-medium'}>
-                      {PORTFOLIO_SECTION_LABELS[key]}
+                    >
+                      {badge}
                     </span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={() => moveSection(idx, -1)}
-                        className="rounded p-1 hover:bg-ivory-100 disabled:opacity-30"
-                      >
-                        <ArrowUp className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === customization.sectionOrder.length - 1}
-                        onClick={() => moveSection(idx, 1)}
-                        className="rounded p-1 hover:bg-ivory-100 disabled:opacity-30"
-                      >
-                        <ArrowDown className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleSection(key)}
-                        className="rounded p-1 hover:bg-ivory-100"
-                      >
-                        {hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  )}
+                </button>
+              );
+            })}
+          </nav>
         </aside>
 
+        {/* CENTER PANEL: Content Editor */}
         <section
-          aria-label="Live Portfolio Preview"
-          className="lg:col-span-8"
+          aria-label="Portfolio content editor"
+          className={`avelora-card flex flex-col justify-between p-5 lg:col-span-4 ${
+            mobilePane === 'editor' ? 'block' : 'hidden lg:flex'
+          }`}
         >
-          <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
-            {(
-              [
-                ['desktop', 'Desktop Preview', Monitor],
-                ['tablet', 'Tablet Preview', Tablet],
-                ['mobile', 'Mobile Preview', Smartphone],
-              ] as const
-            ).map(([vp, label, Icon]) => (
-              <button
-                key={vp}
-                type="button"
-                onClick={() => setPreviewViewport(vp)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium ${
-                  previewViewport === vp
-                    ? 'bg-navy-900 text-ivory-50 dark:bg-ivory-50 dark:text-navy-900'
-                    : 'border border-beige-200 bg-white text-charcoal-600 dark:border-navy-700 dark:bg-navy-900 dark:text-beige-200'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {label}
-              </button>
-            ))}
-          </div>
-          <div
-            className={`mx-auto transition-all ${
-              previewViewport === 'mobile'
-                ? 'max-w-[390px]'
-                : previewViewport === 'tablet'
-                ? 'max-w-[768px]'
-                : 'max-w-full'
-            }`}
-          >
-            <PortfolioRenderer profile={profile} customization={customization} />
+          <PortfolioSectionEditor
+            section={activeSection}
+            slug={slug}
+            isPublished={Boolean(portfolio?.isPublished)}
+            profile={profile}
+            customization={customization}
+            onChangeSlug={setSlug}
+            onChangeProfile={setProfile}
+            onChangeCustomization={(patch) => setCustomization((c) => ({ ...c, ...patch }))}
+            onOpenTemplateGallery={() => setGalleryOpen(true)}
+            onJumpSection={setActiveSection}
+          />
+
+          <div className="mt-6 flex items-center justify-between border-t border-beige-200 pt-4 dark:border-navy-800">
+            <button
+              type="button"
+              disabled={currentNavIdx <= 0}
+              onClick={() => setActiveSection(STRUCTURE_NAV[currentNavIdx - 1].id)}
+              className="avelora-btn-secondary px-3 py-1.5 text-xs"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" /> Previous
+            </button>
+            <button
+              type="button"
+              disabled={currentNavIdx >= STRUCTURE_NAV.length - 1}
+              onClick={() => setActiveSection(STRUCTURE_NAV[currentNavIdx + 1].id)}
+              className="avelora-btn-primary px-3.5 py-1.5 text-xs"
+            >
+              Next Section <ChevronRight className="h-3.5 w-3.5" />
+            </button>
           </div>
         </section>
-      </div>
+
+        {/* RIGHT PANEL: Live Website Preview */}
+        <section
+          aria-label="Live Portfolio Preview"
+          className={`lg:col-span-5 ${mobilePane === 'preview' ? 'block' : 'hidden lg:block'}`}
+        >
+          <div className="avelora-card sticky top-32 overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-beige-200 bg-ivory-50/80 px-4 py-2.5 text-xs dark:border-navy-800 dark:bg-navy-950/60">
+              <div className="flex items-center gap-2">
+                <span className="font-display font-semibold">{activeMeta.name}</span>
+                <span className="hidden text-[11px] text-charcoal-500 xl:inline">
+                  ({activeMeta.category})
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    ['desktop', 'Desktop Preview', Monitor],
+                    ['tablet', 'Tablet Preview', Tablet],
+                    ['mobile', 'Mobile Preview', Smartphone],
+                  ] as const
+                ).map(([vp, label, Icon]) => (
+                  <button
+                    key={vp}
+                    type="button"
+                    aria-label={label}
+                    onClick={() => setPreviewViewport(vp)}
+                    className={`rounded-lg p-1.5 ${
+                      previewViewport === vp
+                        ? 'bg-navy-900 text-ivory-50 dark:bg-ivory-50 dark:text-navy-900'
+                        : 'border border-beige-200 bg-white text-charcoal-600 dark:border-navy-700 dark:bg-navy-900 dark:text-beige-200'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </button>
+                ))}
+
+                <span className="mx-0.5 h-4 w-px bg-beige-200 dark:bg-navy-700" />
+
+                <button
+                  type="button"
+                  aria-label="Zoom out"
+                  onClick={() => setZoom((z) => Math.max(0.65, Number((z - 0.1).toFixed(2))))}
+                  className="rounded-lg border border-beige-200 p-1 hover:bg-ivory-100 dark:border-navy-700"
+                >
+                  <ZoomOut className="h-3.5 w-3.5" />
+                </button>
+                <span className="min-w-[36px] text-center text-[11px] font-medium">
+                  {Math.round(zoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  aria-label="Zoom in"
+                  onClick={() => setZoom((z) => Math.min(1.1, Number((z + 0.1).toFixed(2))))}
+                  className="rounded-lg border border-beige-200 p-1 hover:bg-ivory-100 dark:border-navy-700"
+                >
+                  <ZoomIn className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="max-h-[75vh] overflow-auto bg-beige-100/60 p-4 dark:bg-navy-950/60">
+              <div
+                className={`mx-auto origin-top transition-all ${
+                  previewViewport === 'mobile'
+                    ? 'max-w-[390px]'
+                    : previewViewport === 'tablet'
+                    ? 'max-w-[768px]'
+                    : 'max-w-full'
+                }`}
+                style={{ transform: zoom !== 1 ? `scale(${zoom})` : undefined }}
+              >
+                <PortfolioRenderer profile={profile} customization={customization} />
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
 
       <ConfirmDialog
         open={publishConfirmOpen}
@@ -543,6 +542,36 @@ export const PortfolioBuilderPage: React.FC = () => {
         }}
         onClose={() => setGalleryOpen(false)}
       />
+
+      {/* Full-Screen Preview Modal */}
+      {fullScreenPreview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full-screen portfolio preview"
+          className="fixed inset-0 z-50 flex flex-col bg-navy-950/85 p-4 backdrop-blur-sm"
+        >
+          <div className="mx-auto flex w-full max-w-6xl items-center justify-between rounded-t-2xl bg-white px-5 py-3 dark:bg-navy-900">
+            <div>
+              <h2 className="font-display text-sm font-semibold">{title}</h2>
+              <p className="text-[11px] text-charcoal-500">
+                {activeMeta.name} • /p/{slug}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFullScreenPreview(false)}
+              aria-label="Close full-screen preview"
+              className="rounded-lg p-1.5 text-charcoal-500 hover:bg-ivory-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="mx-auto w-full max-w-6xl flex-1 overflow-auto rounded-b-2xl bg-beige-100/80 p-6 dark:bg-navy-950/80">
+            <PortfolioRenderer profile={profile} customization={customization} />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

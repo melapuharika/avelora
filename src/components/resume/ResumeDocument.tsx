@@ -325,7 +325,7 @@ export const ResumeDocument: React.FC<ResumeDocumentProps> = ({
 
   return (
     <div
-      className="origin-top bg-white text-navy-900 shadow-card"
+      className="origin-top-left bg-white text-navy-900 shadow-card"
       style={{
         width: '794px', // A4 width at 96 DPI
         minHeight: '1123px', // A4 height at 96 DPI

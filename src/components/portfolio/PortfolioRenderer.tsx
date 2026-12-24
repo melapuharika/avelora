@@ -86,7 +86,9 @@ export const PortfolioRenderer: React.FC<PortfolioRendererProps> = ({
           </span>
           <div className="flex flex-wrap justify-center gap-5 text-xs font-medium opacity-80">
             {navItems.map((n) => (
-              <span key={n.id}>{n.label}</span>
+              <a key={n.id} href={`#section-${n.id}`} className="hover:underline">
+                {n.label}
+              </a>
             ))}
           </div>
         </nav>
@@ -106,9 +108,9 @@ export const PortfolioRenderer: React.FC<PortfolioRendererProps> = ({
           }`}
         >
           {navItems.map((n) => (
-            <span key={n.id} className="px-1.5 py-0.5 font-medium opacity-80">
+            <a key={n.id} href={`#section-${n.id}`} className="px-1.5 py-0.5 font-medium opacity-80 hover:underline">
               {n.label}
-            </span>
+            </a>
           ))}
         </div>
       </nav>
@@ -304,7 +306,7 @@ export const PortfolioRenderer: React.FC<PortfolioRendererProps> = ({
       case 'about':
         if (!profile.summary.statement.trim()) return null;
         return (
-          <section key={key} className={`py-7 ${bandClass}`}>
+          <section id={`section-${key}`} key={key} className={`py-7 ${bandClass}`}>
             <h2 className="text-lg font-bold tracking-tight" style={{ fontFamily: meta.headingFont }}>
               {isAcademic ? 'Research & Biography' : 'About Me'}
             </h2>
@@ -317,7 +319,7 @@ export const PortfolioRenderer: React.FC<PortfolioRendererProps> = ({
       case 'skills':
         if (allSkills.length === 0) return null;
         return (
-          <section key={key} className={`py-7 ${bandClass}`}>
+          <section id={`section-${key}`} key={key} className={`py-7 ${bandClass}`}>
             <h2 className="text-lg font-bold tracking-tight" style={{ fontFamily: meta.headingFont }}>
               {isTerminal ? 'Tech Stack & Skills' : 'Skills'}
             </h2>
@@ -339,7 +341,7 @@ export const PortfolioRenderer: React.FC<PortfolioRendererProps> = ({
       case 'projects':
         if (profile.projects.length === 0) return null;
         return (
-          <section key={key} className={`py-7 ${bandClass}`}>
+          <section id={`section-${key}`} key={key} className={`py-7 ${bandClass}`}>
             <h2 className="text-lg font-bold tracking-tight" style={{ fontFamily: meta.headingFont }}>
               {isAcademic ? 'Selected Research & Projects' : 'Projects'}
             </h2>
@@ -350,7 +352,7 @@ export const PortfolioRenderer: React.FC<PortfolioRendererProps> = ({
       case 'experience':
         if (profile.experience.length === 0) return null;
         return (
-          <section key={key} className={`py-7 ${bandClass}`}>
+          <section id={`section-${key}`} key={key} className={`py-7 ${bandClass}`}>
             <h2 className="text-lg font-bold tracking-tight" style={{ fontFamily: meta.headingFont }}>
               Experience
             </h2>
@@ -382,7 +384,7 @@ export const PortfolioRenderer: React.FC<PortfolioRendererProps> = ({
       case 'education':
         if (profile.education.length === 0) return null;
         return (
-          <section key={key} className={`py-7 ${bandClass}`}>
+          <section id={`section-${key}`} key={key} className={`py-7 ${bandClass}`}>
             <h2 className="text-lg font-bold tracking-tight" style={{ fontFamily: meta.headingFont }}>
               Education
             </h2>
@@ -404,7 +406,7 @@ export const PortfolioRenderer: React.FC<PortfolioRendererProps> = ({
       case 'certifications':
         if (profile.certifications.length === 0) return null;
         return (
-          <section key={key} className={`py-7 ${bandClass}`}>
+          <section id={`section-${key}`} key={key} className={`py-7 ${bandClass}`}>
             <h2 className="text-lg font-bold tracking-tight" style={{ fontFamily: meta.headingFont }}>
               Certifications
             </h2>
@@ -422,7 +424,7 @@ export const PortfolioRenderer: React.FC<PortfolioRendererProps> = ({
       case 'achievements':
         if (profile.achievements.length === 0) return null;
         return (
-          <section key={key} className={`py-7 ${bandClass}`}>
+          <section id={`section-${key}`} key={key} className={`py-7 ${bandClass}`}>
             <h2 className="text-lg font-bold tracking-tight" style={{ fontFamily: meta.headingFont }}>
               {isAcademic ? 'Publications & Honors' : 'Achievements'}
             </h2>
@@ -436,7 +438,7 @@ export const PortfolioRenderer: React.FC<PortfolioRendererProps> = ({
 
       case 'contact':
         return (
-          <section key={key} className="py-7">
+          <section id={`section-${key}`} key={key} className="py-7">
             <div className={`border p-6 ${radiusClass} ${cardSurface}`}>
               <h2 className="text-lg font-bold tracking-tight" style={{ fontFamily: meta.headingFont }}>
                 Contact & Links
@@ -507,7 +509,11 @@ export const PortfolioRenderer: React.FC<PortfolioRendererProps> = ({
             <p className={`mt-1 text-xs ${mutedText}`}>{meta.name}</p>
             <ul className="mt-5 space-y-2 text-xs font-medium opacity-80">
               {navItems.map((n) => (
-                <li key={n.id}>{n.label}</li>
+                <li key={n.id}>
+                  <a href={`#section-${n.id}`} className="hover:underline">
+                    {n.label}
+                  </a>
+                </li>
               ))}
             </ul>
           </aside>

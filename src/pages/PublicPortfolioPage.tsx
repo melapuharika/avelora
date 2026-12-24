@@ -29,6 +29,13 @@ export const PublicPortfolioPage: React.FC = () => {
     })();
   }, [slug]);
 
+  useEffect(() => {
+    if (!data) return;
+    const name = data.content.personal.fullName || data.title;
+    const role = data.content.personal.professionalTitle;
+    document.title = role ? `${name} — ${role} | Avelora` : `${name} | Avelora`;
+  }, [data]);
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-ivory-50 text-sm text-charcoal-500">

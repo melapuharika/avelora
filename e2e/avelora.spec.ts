@@ -76,8 +76,18 @@ test.describe('Avelora End-to-End Browser Verification', () => {
     const resumeUrl = page.url();
     await expect(page.getByRole('heading', { name: 'Ananya Rao' })).toBeVisible();
 
-    // Switch template
-    await page.getByRole('button', { name: /Navy Sidebar Dossier/i }).click();
+    // Switch template via quick selector
+    await page.getByLabel('Quick switch resume template').selectOption('navy-professional');
+    await expect(page.getByRole('heading', { name: 'Ananya Rao' })).toBeVisible();
+
+    // Add an Education entry in the focused editor and verify data preservation across template switch
+    await page.getByRole('button', { name: /Education/i }).click();
+    await page.getByRole('button', { name: /Add Education/i }).click();
+    await page.getByPlaceholder('Institution').fill('JNTU Hyderabad');
+    await page.getByPlaceholder('Degree (e.g., B.Tech)').fill('B.Tech');
+    await expect(page.getByText('JNTU Hyderabad')).toBeVisible();
+    await page.getByLabel('Quick switch resume template').selectOption('corporate-professional');
+    await expect(page.getByText('JNTU Hyderabad')).toBeVisible();
 
     // Download A4 PDF
     const downloadPromise = page.waitForEvent('download');
@@ -91,12 +101,31 @@ test.describe('Avelora End-to-End Browser Verification', () => {
       expect(stat.size).toBeGreaterThan(2000);
     }
 
-    // 4. Portfolio Builder + Explicit Publishing Consent + Public Page
+    // 4. Portfolio Builder (3-panel studio) + Explicit Publishing Consent + Public Page + Unpublish
     await page.goto('/dashboard');
     await page.getByRole('button', { name: /Create Portfolio/i }).first().click();
     await expect(page).toHaveURL(/\/portfolio-builder\?id=/);
+    const portfolioUrl = page.url();
 
-    await page.getByRole('button', { name: 'Customize' }).click();
+    // Add a project directly in Portfolio Builder
+    await page.getByRole('button', { name: /Projects/i }).first().click();
+    await page.getByRole('button', { name: /Add Project/i }).click();
+    await page.getByPlaceholder('Project Title').fill('CivicTrack Portal');
+    await expect(page.getByText('CivicTrack Portal')).toBeVisible();
+
+    // Switch template via 100-template gallery and verify data preservation
+    await page.getByRole('button', { name: /Templates \(100\)/i }).click();
+    await expect(page.getByText(/Portfolio Template Library/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Use' }).nth(1).click();
+    await expect(page.getByText('CivicTrack Portal')).toBeVisible();
+
+    // Test Tablet & Mobile preview buttons
+    await page.getByLabel('Tablet Preview').click();
+    await page.getByLabel('Mobile Preview').click();
+    await page.getByLabel('Desktop Preview').click();
+
+    // Go to Design Settings to edit slug
+    await page.getByRole('button', { name: /Design Settings/i }).click();
     const slugInput = page.locator('input[value^="ananya"]');
     await slugInput.fill(slug);
     await expect(page.getByText('Saved')).toBeVisible({ timeout: 10_000 });
@@ -110,7 +139,15 @@ test.describe('Avelora End-to-End Browser Verification', () => {
     // Verify public portfolio route works & phone is NOT exposed
     await page.goto(`/p/${slug}`);
     await expect(page.getByRole('heading', { name: 'Ananya Rao' })).toBeVisible();
+    await expect(page.getByText('CivicTrack Portal')).toBeVisible();
     await expect(page.getByText('+91 90000 11111')).not.toBeVisible();
+
+    // Unpublish and verify draft status & public route unavailable
+    await page.goto(portfolioUrl);
+    await page.getByRole('button', { name: 'Unpublish' }).click();
+    await expect(page.getByText('Private Draft').first()).toBeVisible();
+    await page.goto(`/p/${slug}`);
+    await expect(page.getByText('Portfolio Unavailable')).toBeVisible();
 
     // 5. Career Tools (Analyzer, Job Match, Interview Coach)
     await page.goto('/career-tools');
@@ -152,8 +189,10 @@ test.describe('Avelora End-to-End Browser Verification', () => {
     await page.getByRole('button', { name: /Yes, Delete Everything/i }).click();
     await expect(page).toHaveURL('/');
 
-    // Filter out expected 401 on /api/auth/me before login if any
-    const unexpectedErrors = consoleErrors.filter((e) => !e.includes('401'));
+    // Filter out expected 401/404 from intentional unpublished-portfolio check
+    const unexpectedErrors = consoleErrors.filter(
+      (e) => !e.includes('401') && !e.includes('404')
+    );
     expect(unexpectedErrors).toEqual([]);
   });
 
